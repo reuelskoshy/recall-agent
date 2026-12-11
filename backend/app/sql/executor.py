@@ -7,7 +7,10 @@ Connection-level safety (independent of the SQL guard):
 - statements are sent as a prepared statement, which Postgres only accepts
   for a single statement;
 - rows are read through a cursor, so a huge result is never materialized:
-  we fetch max_rows + 1 and only use the extra row to report truncation.
+  we fetch max_rows + 1 and only use the extra row to report truncation;
+- the session is reset before the connection goes back to the pool, so one
+  query (SET, set_config()) cannot change the settings, such as the timeout,
+  that later queries run under.
 """
 
 import time
@@ -19,7 +22,7 @@ from typing import Any
 from uuid import UUID
 
 import asyncpg
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
 from app.tools.base import ToolError
 
@@ -84,6 +87,21 @@ def to_jsonable(value: Any) -> Any:
     return value
 
 
+async def _reset_session(conn: AsyncConnection, driver: asyncpg.Connection) -> None:
+    """Undo session-level settings before the connection goes back to the pool.
+
+    A query can change its session without being a write, e.g.
+    `SELECT set_config('statement_timeout', '0', false)`. On a pooled connection
+    that would turn the timeout off for every later query on it. RESET ALL
+    restores the connection's startup settings (timeout, read-only default,
+    search_path). If the reset fails, the connection is thrown away instead.
+    """
+    try:
+        await driver.execute("RESET ALL")
+    except (asyncpg.PostgresError, OSError):
+        await conn.invalidate()
+
+
 async def run_readonly_query(engine: AsyncEngine, sql: str, max_rows: int) -> QueryResult:
     """Run one SELECT in a read-only transaction and return at most `max_rows` rows.
 
@@ -95,11 +113,14 @@ async def run_readonly_query(engine: AsyncEngine, sql: str, max_rows: int) -> Qu
         async with engine.connect() as conn:
             raw = await conn.get_raw_connection()
             driver: asyncpg.Connection = raw.driver_connection
-            async with driver.transaction(readonly=True):
-                statement = await driver.prepare(sql)
-                columns = [attr.name for attr in statement.get_attributes()]
-                cursor = await statement.cursor()
-                records = await cursor.fetch(max_rows + 1)
+            try:
+                async with driver.transaction(readonly=True):
+                    statement = await driver.prepare(sql)
+                    columns = [attr.name for attr in statement.get_attributes()]
+                    cursor = await statement.cursor()
+                    records = await cursor.fetch(max_rows + 1)
+            finally:
+                await _reset_session(conn, driver)
     except asyncpg.QueryCanceledError as exc:
         raise ToolError(
             "The query was cancelled because it exceeded the statement timeout. "
