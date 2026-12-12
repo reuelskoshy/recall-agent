@@ -56,7 +56,12 @@ class Settings(BaseSettings):
     rate_limit_chat_per_ip: int = Field(
         default=20, ge=0, description="Chat turns per client IP per window (0 = unlimited)."
     )
-    rate_limit_window_s: int = Field(default=600, ge=1)
+    rate_limit_window_s: int = Field(
+        default=600, ge=1, description="The per-IP bucket refills fully over this many seconds."
+    )
+    rate_limit_db_timeout_s: float = Field(
+        default=2.0, gt=0, description="Past this, the limiter lets the request through."
+    )
     trusted_proxy_hops: int = Field(
         default=0,
         ge=0,
@@ -268,6 +273,15 @@ class Settings(BaseSettings):
     )
     jobs_score_similarity_ceiling: float = Field(
         default=0.80, description="Cosine similarity that maps to a semantic value of 1."
+    )
+    # Drafting (app/jobs/drafting.py): a draft that fails the claims check is
+    # regenerated, with the failures as feedback, up to this many times in total.
+    jobs_draft_max_attempts: int = Field(default=3, ge=1, le=5)
+    jobs_draft_timeout_s: float = Field(
+        default=120.0, gt=0, description="Deadline for one drafting LLM call."
+    )
+    jobs_draft_max_words: int = Field(
+        default=120, ge=30, le=300, description="Word limit for an outreach email's body."
     )
     jobs_denied_domains: list[str] = Field(
         default_factory=list,

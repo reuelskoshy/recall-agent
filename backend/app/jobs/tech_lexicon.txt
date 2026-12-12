@@ -1,0 +1,357 @@
+# Technology names the claims check looks for in drafts (app/jobs/claims.py).
+# One per line, matched as whole words, ignoring case. A leading "!" means the
+# name is also an ordinary English word, so it only matches with this exact
+# capitalisation ("Go" the language, not "go" the verb).
+# Profile skills and the listing's own technologies are added at check time.
+
+# Languages
+Python
+Java
+JavaScript
+TypeScript
+!Go
+Golang
+!Rust
+C++
+C#
+!C
+!R
+Kotlin
+!Swift
+Scala
+!Ruby
+PHP
+Perl
+Elixir
+Erlang
+Haskell
+Clojure
+!Dart
+!Lua
+!Julia
+MATLAB
+Objective-C
+Bash
+!Shell
+PowerShell
+SQL
+PL/SQL
+T-SQL
+GraphQL
+HTML
+CSS
+Sass
+Solidity
+Zig
+OCaml
+F#
+COBOL
+Fortran
+VBA
+Groovy
+
+# Web and app frameworks
+React
+React Native
+Next.js
+Vue
+Vue.js
+Nuxt
+Angular
+Svelte
+SvelteKit
+!Remix
+!Gatsby
+Redux
+jQuery
+Tailwind
+Tailwind CSS
+Bootstrap
+Node.js
+!Node
+!Express
+Express.js
+NestJS
+!Deno
+!Bun
+FastAPI
+!Flask
+Django
+Pydantic
+SQLAlchemy
+Alembic
+Celery
+!Spring
+Spring Boot
+Hibernate
+!Rails
+Ruby on Rails
+Laravel
+Symfony
+ASP.NET
+.NET
+.NET Core
+!Gin
+!Fiber
+Actix
+Axum
+!Phoenix
+Flutter
+SwiftUI
+Jetpack Compose
+!Electron
+Vite
+Webpack
+Babel
+Storybook
+Vitest
+!Jest
+Pytest
+!Mocha
+Cypress
+!Playwright
+Selenium
+JUnit
+gRPC
+!REST
+WebSockets
+OpenAPI
+Swagger
+tRPC
+
+# Data stores
+PostgreSQL
+Postgres
+MySQL
+MariaDB
+SQLite
+!Oracle
+SQL Server
+MongoDB
+!Redis
+Memcached
+Cassandra
+DynamoDB
+Couchbase
+CockroachDB
+Elasticsearch
+OpenSearch
+Solr
+Neo4j
+ClickHouse
+!Snowflake
+BigQuery
+Redshift
+Databricks
+!Supabase
+Firebase
+Firestore
+!Neon
+pgvector
+Pinecone
+Weaviate
+Milvus
+Qdrant
+!Chroma
+ChromaDB
+FAISS
+InfluxDB
+TimescaleDB
+DuckDB
+
+# Data and streaming
+!Kafka
+RabbitMQ
+ActiveMQ
+!NATS
+!Pulsar
+Kinesis
+!Airflow
+Dagster
+!Prefect
+dbt
+!Spark
+PySpark
+Hadoop
+!Hive
+!Flink
+!Beam
+!Presto
+Trino
+!Pandas
+NumPy
+SciPy
+!Polars
+Matplotlib
+Plotly
+!Tableau
+Power BI
+!Looker
+!Excel
+ETL
+
+# ML and AI
+PyTorch
+TensorFlow
+Keras
+JAX
+scikit-learn
+XGBoost
+LightGBM
+CatBoost
+Hugging Face
+!Transformers
+LangChain
+LlamaIndex
+LangGraph
+CrewAI
+AutoGen
+OpenAI
+Anthropic
+!Claude
+GPT
+GPT-4
+!Gemini
+!Llama
+!Mistral
+Ollama
+vLLM
+ONNX
+TensorRT
+CUDA
+OpenCV
+spaCy
+NLTK
+sentence-transformers
+MLflow
+Kubeflow
+SageMaker
+Vertex AI
+!Bedrock
+RAG
+LLM
+LLMs
+NLP
+Computer Vision
+Deep Learning
+Machine Learning
+Reinforcement Learning
+Generative AI
+GenAI
+MCP
+
+# Cloud and infrastructure
+AWS
+Amazon Web Services
+EC2
+S3
+!Lambda
+AWS Lambda
+ECS
+EKS
+RDS
+CloudFront
+CloudWatch
+API Gateway
+SQS
+SNS
+Step Functions
+GCP
+Google Cloud
+Cloud Run
+GKE
+Azure
+Azure Functions
+Heroku
+!Render
+!Vercel
+!Netlify
+Cloudflare
+DigitalOcean
+Docker
+Docker Compose
+Kubernetes
+K8s
+!Helm
+Terraform
+Pulumi
+Ansible
+!Chef
+!Puppet
+Nginx
+!Apache
+!Linux
+Ubuntu
+Unix
+!Git
+GitHub
+GitHub Actions
+GitLab
+GitLab CI
+Bitbucket
+Jenkins
+CircleCI
+Argo CD
+ArgoCD
+Prometheus
+!Grafana
+!Datadog
+!Sentry
+New Relic
+Splunk
+ELK
+OpenTelemetry
+Jaeger
+Istio
+!Envoy
+!Consul
+!Vault
+!Serverless
+Microservices
+CI/CD
+
+# Tools and other
+Jira
+Confluence
+Figma
+Postman
+!Notion
+!Slack
+!Agile
+!Scrum
+SAP
+!Salesforce
+Siemens NX
+AutoCAD
+!Unity
+Unreal Engine
+!Arduino
+Raspberry Pi
+Blockchain
+Ethereum
+Web3
+WebRTC
+OAuth
+JWT
+SSO
+SAML
+!Stripe
+!Twilio
+Tavily
+sqlglot
+SSE
+Server-Sent Events
+asyncio
+asyncpg
+httpx
+Uvicorn
+Gunicorn
+Mypy
+Ruff
+ESLint
+Prettier
+npm
+pnpm
+!Yarn
+!Poetry
+!uv

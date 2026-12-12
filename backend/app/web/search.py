@@ -2,11 +2,13 @@
 
 import asyncio
 import logging
+import random
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
 import httpx
 
+from app.core.backoff import Rand, with_jitter
 from app.core.config import Settings
 
 logger = logging.getLogger(__name__)
@@ -52,11 +54,13 @@ class TavilySearch(SearchProvider):
         timeout_s: float = 10.0,
         transport: httpx.AsyncBaseTransport | None = None,
         retry_delay_s: float = 1.0,
+        rand: Rand = random.random,
     ) -> None:
         self._api_key = api_key
         self._timeout_s = timeout_s
         self._transport = transport
         self._retry_delay_s = retry_delay_s
+        self._rand = rand
 
     async def search(self, query: str, max_results: int) -> list[SearchHit]:
         """POST /search with basic depth (1 credit per call), retrying one fast failure.
@@ -68,7 +72,7 @@ class TavilySearch(SearchProvider):
             return await self._search_once(query, max_results)
         except _Retryable as exc:
             logger.info("Tavily failed (%s); retrying once", exc.reason)
-            await asyncio.sleep(self._retry_delay_s)
+            await asyncio.sleep(with_jitter(self._retry_delay_s, self._rand))
         try:
             return await self._search_once(query, max_results)
         except _Retryable as exc:

@@ -12,6 +12,7 @@ body fails at once: retrying would return the same answer.
 
 import asyncio
 import logging
+import random
 import re
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
@@ -23,6 +24,7 @@ from typing import Any
 import httpx
 from selectolax.lexbor import LexborHTMLParser
 
+from app.core.backoff import Rand, with_jitter
 from app.jobs.dedup import RawListing
 from app.web.fetch import BLOCK_END, normalize_lines
 
@@ -62,6 +64,8 @@ class HttpPolicy:
     max_attempts: int = 3
     backoff_s: float = 1.0
     sleep: Sleep = field(default=asyncio.sleep)
+    rand: Rand = field(default=random.random)
+    """Jitter source (see app/core/backoff.py); tests pin it."""
 
 
 class Feed(ABC):
@@ -94,7 +98,7 @@ async def get_json(
     `label` names the feed in error messages (the URL could carry a query).
     """
     for attempt in range(1, policy.max_attempts + 1):
-        delay = policy.backoff_s * 2 ** (attempt - 1)
+        delay = with_jitter(policy.backoff_s * 2 ** (attempt - 1), policy.rand)
         try:
             response = await client.get(url, params=params)
         except httpx.TimeoutException as exc:
@@ -110,6 +114,7 @@ async def get_json(
             if response.status_code not in RETRYABLE_STATUSES:
                 raise SourceError(f"{label}: HTTP {response.status_code}")
             reason = f"{label}: HTTP {response.status_code}"
+            # The server's Retry-After is a floor: jitter never makes us retry sooner.
             delay = max(delay, _retry_after(response))
         if attempt == policy.max_attempts:
             raise SourceError(f"{reason} after {attempt} attempts")

@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from app.core.config import Settings, get_settings
-from app.core.security import ChatRateLimiter, make_token
+from app.core.security import make_token
 from app.llm.factory import get_llm_provider
 from app.llm.fake import FakeProvider
 from app.main import create_app
@@ -68,21 +68,6 @@ async def test_chat_is_rate_limited_per_ip(app: FastAPI, client: AsyncClient) ->
     ]
 
     assert statuses == [200, 200, 429]
-
-
-def test_rate_window_slides_and_daily_cap_applies() -> None:
-    from fastapi import HTTPException
-
-    limiter = ChatRateLimiter()
-    settings = Settings(rate_limit_chat_per_ip=1, rate_limit_window_s=60, daily_chat_limit=3)
-
-    limiter.check("1.1.1.1", settings, now=0)
-    with pytest.raises(HTTPException, match="Too many"):
-        limiter.check("1.1.1.1", settings, now=30)
-    limiter.check("1.1.1.1", settings, now=61)  # window slid
-    limiter.check("2.2.2.2", settings, now=61)  # other IPs are independent
-    with pytest.raises(HTTPException, match="today's message limit"):
-        limiter.check("3.3.3.3", settings, now=62)
 
 
 @pytest.mark.parametrize(

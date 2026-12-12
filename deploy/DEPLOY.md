@@ -68,8 +68,12 @@ privileged attributes.
   Data lives in Neon, so nothing is lost.
 - **Cost control.** Every chat turn costs one or more LLM calls (plus one for
   memory extraction). The per-IP window and daily cap bound that, and
-  `MEMORY_AUTO_EXTRACT=false` halves it. Limits are in memory and reset when
-  the instance restarts.
+  `MEMORY_AUTO_EXTRACT=false` halves it. The counters live in Postgres
+  (`rate_limit_buckets`), so they survive restarts and hold across instances;
+  the per-IP limit is a token bucket (a burst, then a steady refill).
+- **Browser caching.** Hashed files under `/assets/` are served with
+  `Cache-Control: immutable` for a year; `index.html` with `no-cache`, so a new
+  deploy reaches every visitor on their next load.
 - **Shared state.** The demo has one shared memory and conversation list (no
   user accounts): visitors can see what others told it.
 - **Changing a secret** (LLM key, demo password, Neon password): edit it under

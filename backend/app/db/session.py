@@ -9,6 +9,7 @@ checked before use and recycled before the server would cut them.
 
 import asyncio
 import logging
+import random
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 
@@ -21,6 +22,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from app.core.backoff import Rand, with_jitter
 from app.core.config import Settings, get_settings
 
 logger = logging.getLogger(__name__)
@@ -43,15 +45,20 @@ async def connect_with_retry(
     kwargs: dict[str, Any],
     retries: int,
     base_delay_s: float = 0.5,
+    rand: Rand = random.random,
 ) -> Any:
-    """Call `connect(**kwargs)`, retrying transient failures with exponential backoff."""
+    """Call `connect(**kwargs)`, retrying transient failures with jittered exponential backoff.
+
+    Jitter matters here: when Neon wakes or fails over, every pooled connection
+    of every instance fails at once, and fixed delays would retry them in lockstep.
+    """
     for attempt in range(retries + 1):
         try:
             return await connect(**kwargs)
         except RETRYABLE_CONNECT_ERRORS as exc:
             if attempt == retries:
                 raise
-            delay = min(base_delay_s * 2**attempt, MAX_BACKOFF_S)
+            delay = with_jitter(min(base_delay_s * 2**attempt, MAX_BACKOFF_S), rand)
             logger.warning(
                 "Database connection failed (%s: %s); retry %d/%d in %.1fs",
                 type(exc).__name__,

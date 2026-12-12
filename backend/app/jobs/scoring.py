@@ -95,7 +95,7 @@ def canonical_tech(name: str) -> str:
     return _TECH_ALIASES.get(key, key)
 
 
-def _tech_matches(tech: str, skills: frozenset[str]) -> bool:
+def tech_matches(tech: str, skills: frozenset[str]) -> bool:
     """Equal, or one is the other plus more words: "aws" ~ "aws lambda"."""
     if tech in skills:
         return True
@@ -199,7 +199,7 @@ def technology(job: ExtractedJob, p: ScoringProfile) -> Measured:
         return None, "The listing names no technologies."
     if not p.skills:
         return None, "Your profile has no skills."
-    matched = [t for t in techs if _tech_matches(t, p.skills)]
+    matched = [t for t in techs if tech_matches(t, p.skills)]
     missing = [t for t in techs if t not in matched]
     detail = f"{len(matched)} of {len(techs)} technologies are among your skills."
     if matched:

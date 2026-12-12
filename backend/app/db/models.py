@@ -12,6 +12,7 @@ from sqlalchemy import (
     Computed,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Identity,
     Index,
@@ -510,6 +511,14 @@ class JobAnalysis(Base):
     __table_args__ = (
         UniqueConstraint("job_id", "content_hash", name="uq_job_analyses_job_id_content_hash"),
         _one_of("verdict", VERDICTS, nullable=True),
+        # The ranking read ("best jobs first") and the score-clearing sweep both
+        # touch only scored rows. Partial, so rejected/errored rows cost nothing.
+        # (An index on `verdict` alone would not help: four values, low selectivity.)
+        Index(
+            "ix_job_analyses_score_ranked",
+            text("score DESC"),
+            postgresql_where=text("score IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -649,4 +658,22 @@ class IngestionRun(Base):
     # [{source, error_type, message}]: messages never contain profile data.
     errors: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
+
+
+class RateLimitBucket(Base):
+    """A token bucket for the chat rate limits, shared by every app instance.
+
+    Keys are `ip:<address>` (one bucket per client) and `day:<YYYY-MM-DD>` (the
+    global daily count). Changed only by atomic upserts (app/core/security.py),
+    so two instances can never both spend the last token. The reaper deletes
+    idle rows.
+    """
+
+    __tablename__ = "rate_limit_buckets"
+
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    tokens: Mapped[float] = mapped_column(Float)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
     )

@@ -9,7 +9,6 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
 
 from app.agent.runner import drain_background_writes
 from app.api.auth import router as auth_router
@@ -23,6 +22,7 @@ from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.core.reaper import run_reaper
 from app.core.security import require_access
+from app.core.static import CachedStaticFiles
 from app.db.models import EMBEDDING_DIM
 from app.db.session import SessionLocal, engine
 from app.llm.base import LLMError
@@ -98,7 +98,7 @@ def create_app() -> FastAPI:
     # Production image: the built frontend is served by the API itself (one origin,
     # one container). Mounted last so /api routes take precedence.
     if settings.static_dir and Path(settings.static_dir).is_dir():
-        app.mount("/", StaticFiles(directory=settings.static_dir, html=True), name="frontend")
+        app.mount("/", CachedStaticFiles(directory=settings.static_dir, html=True), name="frontend")
 
     return app
 
