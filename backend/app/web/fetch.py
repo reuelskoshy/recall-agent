@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import httpx
 from selectolax.lexbor import LexborHTMLParser
 
+from app.core.http import http_client
 from app.web.ssrf import BlockedAddressError, SafeTransport
 
 USER_AGENT = "RecallAgent/1.0 (+https://github.com/reuelskoshy/recall-agent)"
@@ -90,12 +91,11 @@ async def fetch_page(
 
     body = bytearray()
     truncated = False
-    async with httpx.AsyncClient(
+    async with http_client(
         transport=transport or SafeTransport(),
         follow_redirects=True,
         max_redirects=MAX_REDIRECTS,
         timeout=timeout_s,
-        trust_env=False,  # never route through an environment proxy
         headers={"User-Agent": USER_AGENT, "Accept": "text/html,text/plain;q=0.9,*/*;q=0.5"},
     ) as client:
         try:

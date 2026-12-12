@@ -10,8 +10,7 @@ in live responses, so it is used when present and ignored otherwise.
 
 from typing import Any
 
-import httpx
-
+from app.core.http import HttpClient
 from app.jobs.dedup import RawListing
 from app.jobs.sources.base import (
     BoardFeed,
@@ -41,7 +40,7 @@ def posting_text(posting: dict[str, Any]) -> str:
 class LeverBoard(BoardFeed):
     source = "lever"
 
-    async def fetch(self, client: httpx.AsyncClient, policy: HttpPolicy) -> FeedResult:
+    async def fetch(self, client: HttpClient, policy: HttpPolicy) -> FeedResult:
         region, _, site = self.board_token.rpartition(":")
         if region not in HOSTS:
             raise SourceError(f"{self.key}: unknown Lever region (use 'eu:<site>' or '<site>')")

@@ -40,10 +40,16 @@ jobs:
           enable-cache: true
       - name: Install dependencies
         run: uv sync --frozen
-      - name: Lint (ruff)
+      - name: Lint (ruff, inline noqa ignored)
         run: |
-          uv run ruff check .
+          uv run ruff check . --ignore-noqa
           uv run ruff format --check .
+      - name: No inline type-check suppressions
+        run: |
+          if grep -rn --include='*.py' "type: *ignore" app tests evals alembic/env.py; then
+            echo "Remove '# type: ignore': fix the types, or cast() a deliberate test double."
+            exit 1
+          fi
       - name: Type-check (mypy)
         run: uv run mypy .
       - name: Migrate

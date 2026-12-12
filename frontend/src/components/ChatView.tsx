@@ -1,6 +1,5 @@
-import { useEffect, useRef } from "react";
-
 import type { UIMessage } from "../hooks/useChat";
+import { useScrollToEnd } from "../hooks/useScrollToEnd";
 import { Composer } from "./Composer";
 import { MessageBubble } from "./MessageBubble";
 
@@ -21,13 +20,8 @@ const SUGGESTIONS = [
 
 /** Message list (auto-scrolling) plus the composer. */
 export function ChatView({ messages, isStreaming, loadError, onSend, onStop }: ChatViewProps) {
-  const endRef = useRef<HTMLDivElement>(null);
   // Re-scroll whenever the last message grows (new text or a new tool card).
-  const lastMessage = messages.at(-1);
-
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
-  }, [messages.length, lastMessage]);
+  const endRef = useScrollToEnd<HTMLDivElement>(messages.length, messages.at(-1));
 
   return (
     <section className="chat">

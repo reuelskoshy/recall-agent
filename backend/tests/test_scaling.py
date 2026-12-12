@@ -3,6 +3,7 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 from fastapi import HTTPException
@@ -119,7 +120,7 @@ async def test_limiter_fails_open_when_the_database_is_unreachable() -> None:
     def broken_factory() -> None:
         raise OSError("connection refused")
 
-    limiter = ChatRateLimiter(session_factory=broken_factory)  # type: ignore[arg-type]
+    limiter = ChatRateLimiter(session_factory=cast(Any, broken_factory))
 
     await limiter.check("1.1.1.1", limits(per_ip=1, daily=1), now=at(0))  # no 429, no crash
 
@@ -128,7 +129,7 @@ async def test_no_limits_configured_means_no_database_call() -> None:
     def must_not_be_called() -> None:
         raise AssertionError("the database was queried")
 
-    limiter = ChatRateLimiter(session_factory=must_not_be_called)  # type: ignore[arg-type]
+    limiter = ChatRateLimiter(session_factory=cast(Any, must_not_be_called))
     await limiter.check("1.1.1.1", limits(), now=at(0))
 
 

@@ -9,8 +9,7 @@ skipped: they are reachable only by direct link, so the company is not
 advertising them.
 """
 
-import httpx
-
+from app.core.http import HttpClient
 from app.jobs.dedup import RawListing
 from app.jobs.sources.base import (
     BoardFeed,
@@ -28,7 +27,7 @@ API = "https://api.ashbyhq.com/posting-api/job-board"
 class AshbyBoard(BoardFeed):
     source = "ashby"
 
-    async def fetch(self, client: httpx.AsyncClient, policy: HttpPolicy) -> FeedResult:
+    async def fetch(self, client: HttpClient, policy: HttpPolicy) -> FeedResult:
         data = await get_json(client, f"{API}/{self.board_token}", policy, label=self.key)
         listings: list[RawListing] = []
         skipped = 0

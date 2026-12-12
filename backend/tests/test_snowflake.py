@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import sqlglot
@@ -276,7 +276,7 @@ def test_missing_configuration_is_reported_clearly(tmp_path: Path) -> None:
 async def test_query_database_tool_runs_on_snowflake(fake: FakeSnowflake, key_path: Path) -> None:
     fake.script.append((["N"], [(9,)]))
     settings = settings_for(key_path)
-    ctx = ToolContext(uuid.uuid4(), None, FakeEmbedder(), settings)  # type: ignore[arg-type]
+    ctx = ToolContext(uuid.uuid4(), cast(Any, None), FakeEmbedder(), settings)
     sql = "SELECT COUNT(*) AS n FROM employees WHERE is_remote"
 
     result = await build_registry(settings).execute(

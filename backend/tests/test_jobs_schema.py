@@ -1,6 +1,7 @@
 """Recall Jobs schema: dedup, the contact-policy block, one running run, the status machine."""
 
 import uuid
+from typing import Any, cast
 
 import pytest
 from sqlalchemy import select, update
@@ -35,7 +36,7 @@ def listing(**overrides: str) -> RawListing:
         "company_name": "Acme",
         "location_raw": "Bengaluru",
     }
-    return RawListing(**{**fields, **overrides})  # type: ignore[arg-type]
+    return RawListing(**cast(dict[str, Any], {**fields, **overrides}))
 
 
 async def store(item: RawListing, company_id: uuid.UUID | None = None) -> UpsertResult:

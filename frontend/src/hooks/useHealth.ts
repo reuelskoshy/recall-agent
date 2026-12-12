@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { api } from "../api/client";
+import { after } from "../lib/timers";
 import { summarizeHealth, UNREACHABLE, type HealthSummary } from "../lib/health";
 
 export type HealthState = { kind: "loading" } | { kind: "loaded"; summary: HealthSummary };
@@ -15,7 +16,7 @@ export function useHealth(): HealthState {
 
   useEffect(() => {
     let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancelTimer = () => {};
 
     const check = async () => {
       let summary: HealthSummary;
@@ -26,21 +27,23 @@ export function useHealth(): HealthState {
       }
       if (cancelled) return;
       setState({ kind: "loaded", summary });
-      timer = setTimeout(
-        () => void poll(),
-        summary.tone === "ok" ? HEALTHY_POLL_MS : UNHEALTHY_POLL_MS,
-      );
+      cancelTimer = after(summary.tone === "ok" ? HEALTHY_POLL_MS : UNHEALTHY_POLL_MS, () => {
+        void poll();
+      });
     };
 
     // A hidden tab skips its check and looks again when it comes back.
     const poll = async () => {
       if (document.visibilityState === "visible") await check();
-      else if (!cancelled) timer = setTimeout(() => void poll(), UNHEALTHY_POLL_MS);
+      else if (!cancelled)
+        cancelTimer = after(UNHEALTHY_POLL_MS, () => {
+          void poll();
+        });
     };
 
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;
-      clearTimeout(timer);
+      cancelTimer();
       void check();
     };
 
@@ -48,7 +51,7 @@ export function useHealth(): HealthState {
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
-      clearTimeout(timer);
+      cancelTimer();
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);

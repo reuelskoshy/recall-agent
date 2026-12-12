@@ -3,7 +3,7 @@
 import json
 import re
 from collections.abc import AsyncIterator
-from typing import Any
+from typing import Any, cast
 
 import httpx2 as httpx  # the OpenAI SDK is built on the httpx2 fork
 import openai
@@ -71,7 +71,7 @@ def provider_with_chunks(chunks: list[ChatCompletionChunk]) -> OpenAIProvider:
 
         return gen()
 
-    provider._client.chat.completions.create = fake_create  # type: ignore[method-assign, assignment]
+    cast(Any, provider._client.chat.completions).create = fake_create
     return provider
 
 

@@ -3,6 +3,7 @@
 import asyncio
 import uuid
 from datetime import UTC, datetime
+from typing import Any, cast
 
 import pytest
 from pydantic import BaseModel, Field
@@ -44,7 +45,7 @@ class EchoTool(Tool[EchoInput]):
 
 
 def registry_with_echo(**kwargs: float) -> ToolRegistry:
-    registry = ToolRegistry(**kwargs)  # type: ignore[arg-type]
+    registry = ToolRegistry(**cast(dict[str, Any], kwargs))
     registry.register(EchoTool())
     return registry
 

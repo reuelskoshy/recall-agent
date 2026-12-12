@@ -10,8 +10,9 @@ attempt (unlike "full jitter", which can retry almost at once), and the upper
 bound keeps the worst case the same as plain backoff.
 """
 
+import asyncio
 import random
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 
 Rand = Callable[[], float]
 """Returns a float in [0, 1); injectable so tests can pin the delay."""
@@ -20,3 +21,11 @@ Rand = Callable[[], float]
 def with_jitter(delay_s: float, rand: Rand = random.random) -> float:
     """A random delay in [delay_s / 2, delay_s]."""
     return delay_s * (0.5 + 0.5 * rand())
+
+
+Sleep = Callable[[float], Awaitable[None]]
+
+
+async def wait(delay_s: float) -> None:
+    """The one real wait in app code: retry backoff and fixed-interval loops."""
+    await asyncio.sleep(delay_s)

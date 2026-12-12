@@ -11,40 +11,20 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
+import asyncpg
 import pytest
-from sqlalchemy.engine import make_url
+from alembic import command
+from alembic.config import Config
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
 
-from app.core.config import get_settings
-
-# Point the app at the test database BEFORE anything creates the engine.
-_dev_url = make_url(get_settings().database_url)
-TEST_DB_NAME = f"{_dev_url.database}_test"
-os.environ["DATABASE_URL"] = _dev_url.set(database=TEST_DB_NAME).render_as_string(
-    hide_password=False
-)
-os.environ["ENVIRONMENT"] = "test"
-# Never download/load the real embedding model in tests.
-os.environ["EMBEDDING_PROVIDER"] = "fake"
-# SQL tests use the local Postgres dataset, whatever .env selects (never a real warehouse).
-os.environ["SQL_BACKEND"] = "postgres"
-# Opt in per test: background extraction would consume scripted fake-LLM turns.
-os.environ["MEMORY_AUTO_EXTRACT"] = "false"
-# No real web searches from tests, whatever .env says.
-os.environ["WEB_SEARCH_API_KEY"] = ""
-get_settings.cache_clear()
-
-import asyncpg  # noqa: E402
-from alembic import command  # noqa: E402
-from alembic.config import Config  # noqa: E402
-from fastapi import FastAPI  # noqa: E402
-from httpx import ASGITransport, AsyncClient  # noqa: E402
-from sqlalchemy import text  # noqa: E402
-
-from app.core.config import Settings  # noqa: E402
-from app.datasets.seed import seed  # noqa: E402
-from app.db.session import engine  # noqa: E402
-from app.main import create_app  # noqa: E402
-from app.rag.embeddings import FakeEmbedder, get_embedder  # noqa: E402
+from app.core.config import Settings
+from app.datasets.seed import seed
+from app.db.session import engine
+from app.main import create_app
+from app.rag.embeddings import FakeEmbedder, get_embedder
+from tests import DEV_URL, TEST_DB_NAME
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -66,11 +46,11 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 
 async def _create_test_database() -> None:
     admin = await asyncpg.connect(
-        host=_dev_url.host,
-        port=_dev_url.port,
-        user=_dev_url.username,
-        password=_dev_url.password,
-        database=_dev_url.database,
+        host=DEV_URL.host,
+        port=DEV_URL.port,
+        user=DEV_URL.username,
+        password=DEV_URL.password,
+        database=DEV_URL.database,
     )
     try:
         exists = await admin.fetchval("SELECT 1 FROM pg_database WHERE datname = $1", TEST_DB_NAME)

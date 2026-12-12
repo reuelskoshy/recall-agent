@@ -7,8 +7,7 @@ documented pagination or rate limit, and answers 404 for an unknown board.
 Pay ranges are only on the single-job endpoint; Phase 3 takes salary from text.
 """
 
-import httpx
-
+from app.core.http import HttpClient
 from app.jobs.dedup import RawListing
 from app.jobs.sources.base import (
     BoardFeed,
@@ -26,7 +25,7 @@ API = "https://boards-api.greenhouse.io/v1/boards"
 class GreenhouseBoard(BoardFeed):
     source = "greenhouse"
 
-    async def fetch(self, client: httpx.AsyncClient, policy: HttpPolicy) -> FeedResult:
+    async def fetch(self, client: HttpClient, policy: HttpPolicy) -> FeedResult:
         data = await get_json(
             client,
             f"{API}/{self.board_token}/jobs",

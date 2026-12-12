@@ -6,6 +6,7 @@ token-aware window plus a running summary of older turns.
 
 import uuid
 from collections.abc import Sequence
+from typing import get_args
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,15 +14,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import Message
 from app.llm.base import ChatMessage, Role, ToolCall
 
+_ROLES: dict[str, Role] = {role: role for role in get_args(Role)}
+
 
 def to_chat_message(row: Message) -> ChatMessage:
     """Convert a stored `Message` row into a provider-neutral `ChatMessage`."""
     calls = tuple(
         ToolCall(id=c["id"], name=c["name"], arguments=c["arguments"]) for c in row.tool_calls or []
     )
-    role: Role = row.role  # type: ignore[assignment]  # constrained on write
     return ChatMessage(
-        role=role,
+        role=_ROLES[row.role],
         content=row.content,
         tool_calls=calls,
         tool_call_id=row.tool_call_id,

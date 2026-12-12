@@ -10,7 +10,6 @@ Failures (LLM down, malformed JSON) are logged and dropped: a missed memory is
 acceptable; a broken chat turn is not.
 """
 
-import asyncio
 import json
 import logging
 import re
@@ -21,6 +20,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
+from app.core.tasks import BackgroundTasks
 from app.llm.base import ChatMessage, LLMProvider, TextDelta
 from app.memory.long_term import (
     MemoryKind,
@@ -88,7 +88,7 @@ class ExtractedMemory(BaseModel):
 
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
 
-_pending: set[asyncio.Task[list[SaveOutcome]]] = set()
+_pending = BackgroundTasks("memory extraction")
 
 
 def parse_extraction(text: str) -> list[ExtractedMemory]:
@@ -229,16 +229,13 @@ def schedule_extraction(
     answer: str,
 ) -> None:
     """Run `extract_and_store` in the background (keeping a reference so it is not GC'd)."""
-    task = asyncio.create_task(
+    _pending.spawn(
         extract_and_store(
             session_factory, provider, embedder, settings, conversation_id, user_text, answer
         )
     )
-    _pending.add(task)
-    task.add_done_callback(_pending.discard)
 
 
 async def drain_pending_extractions() -> None:
     """Wait for in-flight extractions (app shutdown, and tests)."""
-    while _pending:
-        await asyncio.gather(*list(_pending), return_exceptions=True)
+    await _pending.drain()

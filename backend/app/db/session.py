@@ -7,7 +7,6 @@ start or failover answers on the second or third try); every wait is bounded
 checked before use and recycled before the server would cut them.
 """
 
-import asyncio
 import logging
 import random
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -22,7 +21,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from app.core.backoff import Rand, with_jitter
+from app.core.backoff import Rand, wait, with_jitter
 from app.core.config import Settings, get_settings
 
 logger = logging.getLogger(__name__)
@@ -67,7 +66,7 @@ async def connect_with_retry(
                 retries,
                 delay,
             )
-            await asyncio.sleep(delay)
+            await wait(delay)
     raise AssertionError("unreachable")
 
 

@@ -56,7 +56,7 @@ async def test_connect_backoff_is_jittered_and_capped(monkeypatch: pytest.Monkey
     async def fake_sleep(seconds: float) -> None:
         slept.append(seconds)
 
-    monkeypatch.setattr("app.db.session.asyncio.sleep", fake_sleep)
+    monkeypatch.setattr("app.db.session.wait", fake_sleep)
     connect = FlakyConnect(*(OSError("refused") for _ in range(5)))
 
     await connect_with_retry(connect, {}, retries=5, base_delay_s=0.5, rand=lambda: 0.0)

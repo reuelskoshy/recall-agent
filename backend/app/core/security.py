@@ -83,27 +83,33 @@ def client_ip(request: Request, trusted_hops: int = 0) -> str:
 # concurrent requests for the same key across every instance, and the WHERE
 # clause makes "refill, check, spend" all-or-nothing: no row comes back when the
 # bucket holds less than one token, and nothing is written.
-_NOW = "CAST(:now AS timestamptz)"
-_REFILLED = (
-    "LEAST(CAST(:capacity AS float8), b.tokens + GREATEST(0, "
-    f"CAST(EXTRACT(EPOCH FROM ({_NOW} - b.updated_at)) AS float8)) * CAST(:rate AS float8))"
-)
-_SPEND_TOKEN = text(f"""
+# The refill expression appears three times below; keep the copies identical.
+_SPEND_TOKEN = text("""
     INSERT INTO rate_limit_buckets AS b (key, tokens, updated_at)
-    VALUES (:key, CAST(:capacity AS float8) - 1, {_NOW})
+    VALUES (:key, CAST(:capacity AS float8) - 1, CAST(:now AS timestamptz))
     ON CONFLICT (key) DO UPDATE
-        SET tokens = {_REFILLED} - 1, updated_at = {_NOW}
-        WHERE {_REFILLED} >= 1
+        SET tokens = LEAST(CAST(:capacity AS float8), b.tokens + GREATEST(0,
+                CAST(EXTRACT(EPOCH FROM (CAST(:now AS timestamptz) - b.updated_at)) AS float8))
+                * CAST(:rate AS float8)) - 1,
+            updated_at = CAST(:now AS timestamptz)
+        WHERE LEAST(CAST(:capacity AS float8), b.tokens + GREATEST(0,
+                CAST(EXTRACT(EPOCH FROM (CAST(:now AS timestamptz) - b.updated_at)) AS float8))
+                * CAST(:rate AS float8)) >= 1
     RETURNING b.tokens
 """)
-_TOKENS_NOW = text(f"SELECT {_REFILLED} FROM rate_limit_buckets AS b WHERE b.key = :key")
+_TOKENS_NOW = text("""
+    SELECT LEAST(CAST(:capacity AS float8), b.tokens + GREATEST(0,
+            CAST(EXTRACT(EPOCH FROM (CAST(:now AS timestamptz) - b.updated_at)) AS float8))
+            * CAST(:rate AS float8))
+    FROM rate_limit_buckets AS b WHERE b.key = :key
+""")
 
 # Daily cap: `tokens` counts turns used today; the increment happens only under the cap.
-_COUNT_TODAY = text(f"""
+_COUNT_TODAY = text("""
     INSERT INTO rate_limit_buckets AS b (key, tokens, updated_at)
-    VALUES (:key, 1, {_NOW})
+    VALUES (:key, 1, CAST(:now AS timestamptz))
     ON CONFLICT (key) DO UPDATE
-        SET tokens = b.tokens + 1, updated_at = {_NOW}
+        SET tokens = b.tokens + 1, updated_at = CAST(:now AS timestamptz)
         WHERE b.tokens < CAST(:limit AS float8)
     RETURNING b.tokens
 """)

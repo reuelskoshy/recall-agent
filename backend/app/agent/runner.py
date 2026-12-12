@@ -35,6 +35,7 @@ from app.agent.events import (
 )
 from app.agent.prompts import TOOL_BUDGET_EXHAUSTED, build_system_prompt
 from app.core.config import Settings
+from app.core.tasks import BackgroundTasks
 from app.db.models import AgentRun, AgentStep, Conversation, Document, Message
 from app.db.session import SessionLocal
 from app.llm.base import (
@@ -224,7 +225,7 @@ async def _before_deadline(events: AsyncIterator[T], deadline: float) -> AsyncIt
 
 
 # Writes that must outlive a cancelled request (see `_record_cancellation`).
-_background: set[asyncio.Task[None]] = set()
+_background = BackgroundTasks("cancellation writes")
 
 
 async def _mark_cancelled(run_id: uuid.UUID, iterations: int, latency_ms: int) -> None:
@@ -254,15 +255,12 @@ def _record_cancellation(run_id: uuid.UUID, iterations: int, latency_ms: int) ->
     anyio every further `await` in it is cancelled too, so the write runs in its
     own task, on a fresh session.
     """
-    task = asyncio.create_task(_mark_cancelled(run_id, iterations, latency_ms))
-    _background.add(task)
-    task.add_done_callback(_background.discard)
+    _background.spawn(_mark_cancelled(run_id, iterations, latency_ms))
 
 
 async def drain_background_writes() -> None:
     """Wait for pending cancellation writes (app shutdown, and tests)."""
-    while _background:
-        await asyncio.gather(*list(_background), return_exceptions=True)
+    await _background.drain()
 
 
 async def _finish_failed(

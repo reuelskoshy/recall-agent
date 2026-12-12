@@ -8,7 +8,6 @@ still unfinished well past that timeout is dead and safe to fail. Age-based
 instances sharing one database.
 """
 
-import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import timedelta
@@ -17,6 +16,7 @@ from sqlalchemy import and_, delete, func, literal, or_, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.backoff import wait
 from app.core.config import Settings
 from app.db.models import AgentRun, Document, IngestionRun, RateLimitBucket
 
@@ -126,4 +126,4 @@ async def run_reaper(session_factory: async_sessionmaker[AsyncSession], settings
             await reap_orphans(session_factory, settings)
         except Exception:
             logger.exception("Reaper sweep failed; retrying in %gs", settings.reaper_interval_s)
-        await asyncio.sleep(settings.reaper_interval_s)
+        await wait(settings.reaper_interval_s)

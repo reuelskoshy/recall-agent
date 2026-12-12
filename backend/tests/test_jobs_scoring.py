@@ -148,4 +148,6 @@ def test_a_short_technology_list_cannot_get_full_marks() -> None:
 def test_better_fit_ranks_higher() -> None:
     near_miss = job(technologies=["Python", "PostgreSQL"], min_years_experience=1)
     far = job(technologies=["Rust", "Kafka", "Scala"], min_years_experience=3)
-    assert score(near_miss, similarity=0.75)[0] > score(far, similarity=0.60)[0]  # type: ignore[operator]
+    near_score, far_score = score(near_miss, similarity=0.75)[0], score(far, similarity=0.60)[0]
+    assert near_score is not None and far_score is not None
+    assert near_score > far_score

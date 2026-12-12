@@ -11,30 +11,22 @@ import type {
   MemorySaved,
   ScoredMemoryInfo,
 } from "../types/api";
+import { readStored, writeStored } from "../lib/storage";
 import { readSSE } from "./sse";
 
 // ---- Demo access token ---------------------------------------------------------
 // A public deployment may require a shared password; the token it buys is kept
-// in localStorage (wrapped in try/catch: storage can be unavailable) and sent as
+// in localStorage (see lib/storage) and sent as
 // a bearer header, which works inside iframes where cookies may be blocked.
 
 const TOKEN_KEY = "recall.demoToken";
 
 export function getToken(): string | null {
-  try {
-    return window.localStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
+  return readStored(TOKEN_KEY);
 }
 
 export function setToken(token: string | null): void {
-  try {
-    if (token) window.localStorage.setItem(TOKEN_KEY, token);
-    else window.localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    // Not persisted; the user will be asked again next visit.
-  }
+  writeStored(TOKEN_KEY, token || null);
 }
 
 /** Called on any 401, so the app can show the password screen. */

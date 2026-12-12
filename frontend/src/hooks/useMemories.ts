@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api } from "../api/client";
+import { useDebouncedValue } from "./useDebouncedValue";
 import type { MemoryInfo, MemoryKind, MemorySaved, ScoredMemoryInfo } from "../types/api";
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -42,28 +43,22 @@ export function useMemories() {
   }, []);
 
   // Debounced ranked search; an empty query shows the full list instead.
+  const settledQuery = useDebouncedValue(query.trim(), SEARCH_DEBOUNCE_MS);
   useEffect(() => {
-    const q = query.trim();
+    if (!settledQuery) return;
     let cancelled = false;
-    const timer = window.setTimeout(() => {
-      if (!q) {
-        setResults(null);
-        return;
-      }
-      api
-        .searchMemories(q)
-        .then((data) => {
-          if (!cancelled) setResults(data);
-        })
-        .catch((err: unknown) => {
-          if (!cancelled) setError(message(err));
-        });
-    }, SEARCH_DEBOUNCE_MS);
+    api
+      .searchMemories(settledQuery)
+      .then((data) => {
+        if (!cancelled) setResults(data);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(message(err));
+      });
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
     };
-  }, [query, memories]);
+  }, [settledQuery, memories]);
 
   const create = useCallback(
     async (body: {
@@ -98,7 +93,7 @@ export function useMemories() {
     memories,
     query,
     setQuery,
-    results,
+    results: settledQuery ? results : null,
     error,
     refresh,
     create,

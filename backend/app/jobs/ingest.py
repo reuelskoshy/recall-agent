@@ -29,13 +29,15 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.backoff import Sleep, wait
 from app.core.config import Settings
+from app.core.http import HttpClient, http_client
 from app.db.models import Company, IngestionRun, Job
 from app.jobs.analyse import analyse_jobs
 from app.jobs.dedup import upsert_listing
 from app.jobs.robots import RobotsChecker
 from app.jobs.sources.ashby import AshbyBoard
-from app.jobs.sources.base import Feed, HttpPolicy, Sleep, SourceError
+from app.jobs.sources.base import Feed, HttpPolicy, SourceError
 from app.jobs.sources.greenhouse import GreenhouseBoard
 from app.jobs.sources.hn import HnWhoIsHiring
 from app.jobs.sources.lever import LeverBoard
@@ -80,7 +82,7 @@ async def run_ingestion(
     search: SearchProvider | None = None,
     llm: LLMProvider | None = None,
     embedder: EmbeddingProvider | None = None,
-    sleep: Sleep = asyncio.sleep,
+    sleep: Sleep = wait,
 ) -> RunSummary:
     """Start a run: fetch every feed, then analyse (extract with `llm`, judge in code),
     and record the outcome. Raises only RunAlreadyRunningError (before anything is
@@ -102,10 +104,10 @@ async def run_ingestion(
     headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
     try:
         async with (
-            httpx.AsyncClient(
+            http_client(
                 timeout=timeout, headers=headers, transport=transport, follow_redirects=True
             ) as client,
-            httpx.AsyncClient(
+            http_client(
                 timeout=timeout,
                 transport=robots_transport or SafeTransport(),
                 follow_redirects=True,
@@ -184,7 +186,7 @@ async def build_feeds(
 
 async def _run_feeds(
     feeds: list[Feed],
-    client: httpx.AsyncClient,
+    client: HttpClient,
     policy: HttpPolicy,
     session_factory: async_sessionmaker[AsyncSession],
     settings: Settings,
@@ -216,14 +218,11 @@ async def _run_feeds(
                 return
             counts[feed.source]["errors"] += 1
 
-    tasks = [asyncio.create_task(one(feed)) for feed in feeds]
+    tasks: list[asyncio.Task[None]] = []
     try:
-        async with asyncio.timeout_at(deadline):
-            await asyncio.gather(*tasks)
+        async with asyncio.timeout_at(deadline), asyncio.TaskGroup() as group:
+            tasks = [group.create_task(one(feed)) for feed in feeds]
     except TimeoutError:
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
         unfinished = sum(1 for t in tasks if t.cancelled())
         errors.append(
             _error(
@@ -270,7 +269,7 @@ async def _analyse(
 
 async def _process_feed(
     feed: Feed,
-    client: httpx.AsyncClient,
+    client: HttpClient,
     policy: HttpPolicy,
     session_factory: async_sessionmaker[AsyncSession],
     counts: defaultdict[str, Counter[str]],

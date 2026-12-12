@@ -57,7 +57,10 @@ async def provision_readonly_role(conn: AsyncConnection, settings: Settings) -> 
     )
     privileged = (
         await conn.execute(
-            text(f"SELECT {', '.join(PRIVILEGED_ATTRIBUTES)} FROM pg_roles WHERE rolname = :r"),
+            text(
+                "SELECT rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls "
+                "FROM pg_roles WHERE rolname = :r"
+            ),
             {"r": role},
         )
     ).one()

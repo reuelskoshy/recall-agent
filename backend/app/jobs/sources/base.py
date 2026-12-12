@@ -10,12 +10,10 @@ second attempt can plausibly fix are retried (connection errors, timeouts, 429,
 body fails at once: retrying would return the same answer.
 """
 
-import asyncio
 import logging
 import random
 import re
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from html import unescape
@@ -24,7 +22,8 @@ from typing import Any
 import httpx
 from selectolax.lexbor import LexborHTMLParser
 
-from app.core.backoff import Rand, with_jitter
+from app.core.backoff import Rand, Sleep, wait, with_jitter
+from app.core.http import HttpClient
 from app.jobs.dedup import RawListing
 from app.web.fetch import BLOCK_END, normalize_lines
 
@@ -36,8 +35,6 @@ BLOCK_START = re.compile(r"(?i)(<(?:p|li|h[1-6]|div|tr)(?:\s[^>]*)?>)")
 RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
 MAX_RETRY_AFTER_S = 30.0
 """Never wait longer than this for a Retry-After header: the feed has its own deadline."""
-
-Sleep = Callable[[float], Awaitable[None]]
 
 
 class SourceError(Exception):
@@ -63,7 +60,7 @@ class HttpPolicy:
 
     max_attempts: int = 3
     backoff_s: float = 1.0
-    sleep: Sleep = field(default=asyncio.sleep)
+    sleep: Sleep = field(default=wait)
     rand: Rand = field(default=random.random)
     """Jitter source (see app/core/backoff.py); tests pin it."""
 
@@ -81,12 +78,12 @@ class Feed(ABC):
         """The watched company this feed belongs to, if any."""
 
     @abstractmethod
-    async def fetch(self, client: httpx.AsyncClient, policy: HttpPolicy) -> FeedResult:
+    async def fetch(self, client: HttpClient, policy: HttpPolicy) -> FeedResult:
         """Return the feed's listings, or raise SourceError."""
 
 
 async def get_json(
-    client: httpx.AsyncClient,
+    client: HttpClient,
     url: str,
     policy: HttpPolicy,
     *,

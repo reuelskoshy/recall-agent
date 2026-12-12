@@ -1,6 +1,5 @@
 """Web search providers behind one interface (like LLM providers and embedders)."""
 
-import asyncio
 import logging
 import random
 from abc import ABC, abstractmethod
@@ -8,8 +7,9 @@ from dataclasses import dataclass
 
 import httpx
 
-from app.core.backoff import Rand, with_jitter
+from app.core.backoff import Rand, wait, with_jitter
 from app.core.config import Settings
+from app.core.http import http_client
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +72,7 @@ class TavilySearch(SearchProvider):
             return await self._search_once(query, max_results)
         except _Retryable as exc:
             logger.info("Tavily failed (%s); retrying once", exc.reason)
-            await asyncio.sleep(with_jitter(self._retry_delay_s, self._rand))
+            await wait(with_jitter(self._retry_delay_s, self._rand))
         try:
             return await self._search_once(query, max_results)
         except _Retryable as exc:
@@ -80,9 +80,7 @@ class TavilySearch(SearchProvider):
 
     async def _search_once(self, query: str, max_results: int) -> list[SearchHit]:
         try:
-            async with httpx.AsyncClient(
-                timeout=self._timeout_s, transport=self._transport
-            ) as client:
+            async with http_client(timeout=self._timeout_s, transport=self._transport) as client:
                 response = await client.post(
                     self.endpoint,
                     headers={"Authorization": f"Bearer {self._api_key}"},
