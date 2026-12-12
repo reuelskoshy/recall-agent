@@ -1,122 +1,40 @@
 /**
- * Types mirroring the backend's Pydantic models.
- * Keep in sync with backend/app/api/*.py and backend/app/agent/events.py.
+ * REST types come from ./generated (scripts/gen_api_types.py; CI fails when it is stale).
+ * The SSE events and tool `data` shapes below are not in the OpenAPI schema:
+ * keep them in sync with backend/app/agent/events.py and backend/app/tools by hand.
  */
 
-/** GET /api/auth/status: whether this deployment needs the demo password. */
-export interface AuthStatus {
-  required: boolean;
-  authenticated: boolean;
-}
+import type {
+  AuthStatus,
+  ChatRequest,
+  ComponentHealth,
+  ConversationDetail,
+  ConversationSummary,
+  DocumentOut,
+  HealthResponse,
+  MemoryOut,
+  MemorySaved,
+  MessageOut,
+  ScoreBreakdown,
+  ScoredMemoryOut,
+} from "./generated";
 
-/** One dependency in GET /api/health/ready — mirrors app.api.health.ComponentHealth */
-export interface ComponentHealth {
-  name: string;
-  status: "ok" | "degraded" | "down" | "disabled";
-  detail: string | null;
-  latency_ms: number | null;
-}
-
-/** GET /api/health/ready — mirrors app.api.health.HealthResponse */
-export interface HealthResponse {
-  status: "ok" | "degraded" | "down";
-  database: "ok" | "unreachable";
-  pgvector: string | null;
-  components: ComponentHealth[];
-}
-
-/** POST /api/chat body — mirrors app.api.chat.ChatRequest */
-export interface ChatRequest {
-  message: string;
-  conversation_id?: string | null;
-}
-
-/** mirrors app.api.chat.ConversationSummary */
-export interface ConversationSummary {
-  id: string;
-  title: string;
-  updated_at: string;
-}
-
-export interface StoredToolCall {
-  id: string;
-  name: string;
-  arguments: string;
-}
-
-/** mirrors app.api.chat.MessageOut */
-export interface StoredMessage {
-  id: string;
-  role: "system" | "user" | "assistant" | "tool";
-  content: string;
-  tool_calls: StoredToolCall[] | null;
-  tool_call_id: string | null;
-  tool_data: Record<string, unknown> | null;
-  created_at: string;
-}
-
-/** mirrors app.api.chat.ConversationDetail */
-export interface ConversationDetail extends ConversationSummary {
-  messages: StoredMessage[];
-}
-
-// ---- Documents (RAG) — mirror app.api.documents ------------------------------
-
-export type DocumentStatus = "processing" | "ready" | "failed";
-
-/** mirrors app.api.documents.DocumentOut */
-export interface DocumentInfo {
-  id: string;
-  filename: string;
-  content_type: string;
-  size_bytes: number;
-  status: DocumentStatus;
-  error: string | null;
-  page_count: number | null;
-  chunk_count: number;
-  embedding_model: string;
-  created_at: string;
-}
-
-// ---- Long-term memory ----------------------------------------------------------
-
-export type MemoryKind = "fact" | "preference" | "goal" | "instruction";
-
-export interface MemoryInfo {
-  id: string;
-  content: string;
-  kind: MemoryKind;
-  /** 1 (minor) to 5 (identity or standing instruction). */
-  importance: number;
-  /** How it was saved: by the agent's tool, by post-turn extraction, or by hand. */
-  source: "tool" | "auto" | "manual";
-  source_conversation_id: string | null;
-  access_count: number;
-  created_at: string;
-  updated_at: string;
-  last_accessed_at: string;
-}
-
-/** Each term of the ranking formula, all in 0-1. */
-export interface ScoreBreakdown {
-  score: number;
-  /** Raw cosine similarity to the query. */
-  similarity: number;
-  /** Similarity rescaled above the relevance floor: the term the score uses. */
-  relevance: number;
-  recency: number;
-  importance: number;
-}
-
-export interface ScoredMemoryInfo extends MemoryInfo {
-  ranking: ScoreBreakdown;
-}
-
-export interface MemorySaved {
-  action: "created" | "updated";
-  previous_content: string | null;
-  memory: MemoryInfo;
-}
+export type {
+  AuthStatus,
+  ChatRequest,
+  ComponentHealth,
+  ConversationDetail,
+  ConversationSummary,
+  HealthResponse,
+  MemorySaved,
+  ScoreBreakdown,
+};
+export type StoredMessage = MessageOut;
+export type DocumentInfo = DocumentOut;
+export type DocumentStatus = DocumentOut["status"];
+export type MemoryInfo = MemoryOut;
+export type MemoryKind = MemoryOut["kind"];
+export type ScoredMemoryInfo = ScoredMemoryOut;
 
 /** A memory injected into a turn's prompt. Core memories are always included, unscored. */
 export interface RecalledMemory extends Partial<ScoreBreakdown> {
