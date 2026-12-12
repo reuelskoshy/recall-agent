@@ -42,8 +42,8 @@ jobs:
         run: uv sync --frozen
       - name: Lint (ruff, inline noqa ignored)
         run: |
-          uv run ruff check . --ignore-noqa
-          uv run ruff format --check .
+          uv run ruff check . ../scripts --ignore-noqa
+          uv run ruff format --check . ../scripts
       - name: No inline type-check suppressions
         run: |
           if grep -rn --include='*.py' "type: *ignore" app tests evals alembic/env.py; then
@@ -51,7 +51,7 @@ jobs:
             exit 1
           fi
       - name: Type-check (mypy)
-        run: uv run mypy .
+        run: uv run mypy . ../scripts
       - name: Migrate
         run: uv run alembic upgrade head
       - name: Test (pytest)
