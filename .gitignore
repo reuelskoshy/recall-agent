@@ -38,3 +38,4 @@ backend/evals/results/
 # Local tool state
 .playwright-mcp/
 .serena/
+artifacts/
