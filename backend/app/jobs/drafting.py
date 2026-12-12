@@ -168,6 +168,10 @@ def build_messages(
     ]
 
 
+def _question_key(question: str) -> str:
+    return " ".join(question.casefold().split())
+
+
 def _json_object(reply: str) -> dict[str, Any] | None:
     cleaned = _FENCE.sub("", reply.strip())
     start, end = cleaned.find("{"), cleaned.rfind("}")
@@ -210,15 +214,25 @@ def parse_draft(
     raw = payload.get("answers") if payload is not None else None
     if not isinstance(raw, list):
         return Parsed("", "", ("The reply was not the JSON object asked for.",))
-    answers = [str(a.get("answer") or "").strip() if isinstance(a, dict) else "" for a in raw]
-    answers += [""] * (len(questions) - len(answers))
     problems = []
-    for q, a in zip(questions, answers, strict=False):
+    asked = {_question_key(q): q for q in questions}
+    by_question: dict[str, str] = {}
+    for n, item in enumerate(raw, start=1):
+        item = item if isinstance(item, dict) else {}
+        question = str(item.get("question") or "").strip()
+        if not question:
+            problems.append(f"Answer {n} does not say which question it answers.")
+        elif (key := _question_key(question)) not in asked:
+            problems.append(f'Answer {n} is for "{question}", which was not asked.')
+        else:
+            by_question[asked[key]] = str(item.get("answer") or "").strip()
+    answers = [by_question.get(q, "") for q in questions]
+    for q, a in zip(questions, answers, strict=True):
         if not a:
             problems.append(f'No answer was given to "{q}".')
         elif (n := word_count(a)) >= MAX_ANSWER_WORDS:
             problems.append(f'The answer to "{q}" has {n} words; keep it under {MAX_ANSWER_WORDS}.')
-    pairs = list(zip(questions, answers, strict=False))
+    pairs = list(zip(questions, answers, strict=True))
     stored = "\n\n".join(f"Q: {q}\nA: {a}" for q, a in pairs)
     return Parsed(stored, "\n".join(a for _, a in pairs), tuple(problems))
 

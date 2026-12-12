@@ -63,6 +63,10 @@ def _entry_line(e: ProfileEntry) -> str:
     return "\n".join(parts)
 
 
+def _skill_line(skill: ProfileSkill) -> str:
+    return f"{skill.name} ({skill.years:g} years)" if skill.years else skill.name
+
+
 def build_facts(
     profile: CandidateProfile, entries: list[ProfileEntry], skills: list[ProfileSkill]
 ) -> ProfileFacts:
@@ -76,13 +80,15 @@ def build_facts(
         lines.append(f"Degree: {degree}")
     if profile.graduation_year:
         lines.append(f"Graduation year: {profile.graduation_year}")
+    if profile.years_experience:
+        lines.append(f"Experience: {profile.years_experience:g} years")
     for kind, heading in _ENTRY_HEADINGS.items():
         rows = [e for e in entries if e.kind == kind]
         if rows:
             lines.append(f"\n{heading}:")
             lines.extend(_entry_line(e) for e in rows)
     if skills:
-        lines.append(f"\nSkills: {', '.join(s.name for s in skills)}")
+        lines.append(f"\nSkills: {', '.join(map(_skill_line, skills))}")
     prompt = "\n".join(lines)
 
     months = {

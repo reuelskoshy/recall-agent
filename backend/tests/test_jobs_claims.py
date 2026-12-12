@@ -114,6 +114,15 @@ def test_result_serialises_for_storage() -> None:
     }
 
 
+def test_stored_experience_durations_are_facts() -> None:
+    profile = CandidateProfile(full_name="Asha Rao", years_experience=3.5)
+    skills = [ProfileSkill(name="Python", years=2.5), ProfileSkill(name="Go")]
+    facts = build_facts(profile, [], skills)
+    assert "3.5 years" in facts.prompt and "Python (2.5 years)" in facts.prompt
+    draft = "I have 3.5 years of experience, 2.5 of them in Python."
+    assert check_claims(draft, facts, LISTING).unsupported == ()
+
+
 def test_lexicon_loads_and_marks_ambiguous_words() -> None:
     terms = dict(lexicon())
     assert terms["PostgreSQL"] is False and terms["Go"] is True and terms["Express"] is True

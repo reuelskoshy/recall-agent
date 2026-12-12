@@ -185,6 +185,35 @@ def test_parse_answers_pairs_questions_with_answers() -> None:
     assert "Why us?" not in parsed.checked  # questions are not the candidate's claims
 
 
+def test_parse_answers_matches_by_question_not_position() -> None:
+    reply = json.dumps(
+        {
+            "answers": [
+                {"question": "why you?", "answer": "I built Ledgerly."},
+                {"question": "Why us?", "answer": "Your Kafka work."},
+            ]
+        }
+    )
+    parsed = parse_draft("application_answers", reply, ["Why us?", "Why you?"], "Zentro", 120)
+    assert parsed.problems == ()
+    assert parsed.stored == "Q: Why us?\nA: Your Kafka work.\n\nQ: Why you?\nA: I built Ledgerly."
+
+
+def test_parse_answers_rejects_answers_it_cannot_place() -> None:
+    reply = json.dumps(
+        {
+            "answers": [
+                {"answer": "Your Kafka work."},
+                {"question": "What is your notice period?", "answer": "Two weeks."},
+            ]
+        }
+    )
+    parsed = parse_draft("application_answers", reply, ["Why us?", "Why you?"], "Zentro", 120)
+    assert "Answer 1 does not say which question it answers." in parsed.problems
+    assert 'Answer 2 is for "What is your notice period?", which was not asked.' in parsed.problems
+    assert 'No answer was given to "Why us?".' in parsed.problems
+
+
 # ---- the contact-policy gate (Hard Rule 4) -------------------------------------------------
 
 
@@ -204,7 +233,12 @@ async def test_outreach_is_impossible_without_an_allowed_policy(
 async def test_do_not_contact_still_gets_application_answers(db: None) -> None:
     await seed_profile()
     job_id = await make_job(policy="do_not_contact")
-    reply = {"answers": [{"question": "q", "answer": "I built Ledgerly with FastAPI."}] * 2}
+    reply = {
+        "answers": [
+            {"question": "Why do you want to work at Zentro?", "answer": "I built Ledgerly."},
+            {"question": "Why are you a good fit for this role?", "answer": "I use FastAPI."},
+        ]
+    }
     outcome = await draft_for_job(
         SessionLocal, settings(), ScriptedLLM(reply), job_id, "application_answers"
     )
