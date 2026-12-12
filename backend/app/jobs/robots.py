@@ -20,8 +20,7 @@ import logging
 from urllib.parse import urlsplit
 from urllib.robotparser import RobotFileParser
 
-import httpx
-
+from app.core.http import HttpClient
 from app.web.fetch import USER_AGENT
 
 logger = logging.getLogger(__name__)
@@ -61,7 +60,7 @@ class RobotsChecker:
     Make one per run: robots.txt can change, and a per-run cache needs no expiry.
     """
 
-    def __init__(self, client: httpx.AsyncClient) -> None:
+    def __init__(self, client: HttpClient) -> None:
         self._client = client
         self._cache: dict[str, RobotFileParser | bool] = {}
 

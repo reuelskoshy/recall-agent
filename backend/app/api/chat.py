@@ -18,7 +18,7 @@ from app.core.config import Settings, get_settings
 from app.core.security import limit_chat
 from app.db.models import Conversation
 from app.db.session import get_session
-from app.llm.base import LLMProvider
+from app.llm.base import LLMProvider, Role
 from app.llm.factory import get_llm_provider
 from app.rag.embeddings import EmbeddingProvider, get_embedder
 from app.tools.registry import ToolRegistry, get_tool_registry
@@ -48,15 +48,21 @@ class ConversationSummary(BaseModel):
     updated_at: datetime
 
 
+class StoredToolCall(BaseModel):
+    id: str
+    name: str
+    arguments: str
+
+
 class MessageOut(BaseModel):
     """One stored message."""
 
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    role: str
+    role: Role
     content: str
-    tool_calls: list[dict[str, Any]] | None
+    tool_calls: list[StoredToolCall] | None
     tool_call_id: str | None
     tool_data: dict[str, Any] | None
     created_at: datetime

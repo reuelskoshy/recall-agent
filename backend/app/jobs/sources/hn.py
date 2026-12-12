@@ -13,8 +13,7 @@ up after the job is filled), so nothing is closed from this feed.
 
 from typing import Any
 
-import httpx
-
+from app.core.http import HttpClient
 from app.jobs.dedup import RawListing
 from app.jobs.sources.base import (
     Feed,
@@ -41,7 +40,7 @@ class HnWhoIsHiring(Feed):
         super().__init__(key="hn:who-is-hiring")
         self._keywords = [k.casefold() for k in keywords or [] if k.strip()]
 
-    async def fetch(self, client: httpx.AsyncClient, policy: HttpPolicy) -> FeedResult:
+    async def fetch(self, client: HttpClient, policy: HttpPolicy) -> FeedResult:
         story_id = await self._latest_thread(client, policy)
         listings: list[RawListing] = []
         skipped = 0
@@ -70,7 +69,7 @@ class HnWhoIsHiring(Feed):
                 break
         return FeedResult(listings=listings, skipped=skipped)
 
-    async def _latest_thread(self, client: httpx.AsyncClient, policy: HttpPolicy) -> str:
+    async def _latest_thread(self, client: HttpClient, policy: HttpPolicy) -> str:
         data = await get_json(
             client,
             f"{API}/search_by_date",

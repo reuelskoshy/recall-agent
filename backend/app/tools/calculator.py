@@ -9,7 +9,6 @@ import ast
 import math
 import operator
 from collections.abc import Callable
-from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -23,7 +22,7 @@ MAX_EXPONENT = 1000
 MAX_FACTORIAL = 170  # 171! overflows a float
 MAX_INT_DIGITS = 400
 
-_BINARY_OPS: dict[type[ast.operator], Callable[[Any, Any], Any]] = {
+_BINARY_OPS: dict[type[ast.operator], Callable[[Number, Number], Number | complex]] = {
     ast.Add: operator.add,
     ast.Sub: operator.sub,
     ast.Mult: operator.mul,
@@ -32,7 +31,7 @@ _BINARY_OPS: dict[type[ast.operator], Callable[[Any, Any], Any]] = {
     ast.Mod: operator.mod,
     ast.Pow: operator.pow,
 }
-_UNARY_OPS: dict[type[ast.unaryop], Callable[[Any], Any]] = {
+_UNARY_OPS: dict[type[ast.unaryop], Callable[[Number], Number]] = {
     ast.UAdd: operator.pos,
     ast.USub: operator.neg,
 }
@@ -91,7 +90,7 @@ def _eval(node: ast.expr) -> Number:
     if isinstance(node, ast.Name) and node.id in _CONSTANTS:
         return _CONSTANTS[node.id]
     if isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY_OPS:
-        return _UNARY_OPS[type(node.op)](_eval(node.operand))  # type: ignore[no-any-return]
+        return _UNARY_OPS[type(node.op)](_eval(node.operand))
     if isinstance(node, ast.BinOp):
         if isinstance(node.op, ast.BitXor):
             raise ToolError("Use ** for powers (^ is not exponentiation).")
@@ -104,7 +103,7 @@ def _eval(node: ast.expr) -> Number:
                 raise ToolError("Result is a complex number, which is not supported.")
             if isinstance(result, int) and abs(result).bit_length() > MAX_INT_DIGITS * 3.33:
                 raise ToolError("Result is too large.")
-            return result  # type: ignore[no-any-return]
+            return result
     if (
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Name)

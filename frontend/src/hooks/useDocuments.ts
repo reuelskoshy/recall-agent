@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api } from "../api/client";
+import { every } from "../lib/timers";
 import type { DocumentInfo } from "../types/api";
 
 const POLL_MS = 1500;
@@ -45,10 +46,7 @@ export function useDocuments() {
   const processing = documents.some((d) => d.status === "processing");
   useEffect(() => {
     if (!processing) return;
-    const timer = window.setInterval(() => void refresh(), POLL_MS);
-    return () => {
-      window.clearInterval(timer);
-    };
+    return every(POLL_MS, refresh);
   }, [processing, refresh]);
 
   const upload = useCallback(

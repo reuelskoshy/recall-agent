@@ -42,7 +42,26 @@ target-version = "py311"
 extend-exclude = ["alembic/versions"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "SIM", "RUF"]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "SIM", "RUF", "TID251", "S608"]
+
+[tool.ruff.lint.per-file-ignores]
+"app/core/backoff.py" = ["TID251"]
+"app/core/http.py" = ["TID251"]
+"app/core/tasks.py" = ["TID251"]
+"app/web/ssrf.py" = ["ASYNC109"]  # httpcore's transport interface takes a `timeout` argument
+"tests/**" = ["TID251", "S608"]
+"evals/**" = ["TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"asyncio.sleep".msg = "Sleeping to fix timing is banned. For retries use app.core.backoff.wait(with_jitter(...)); otherwise wait on an Event, a Queue or the awaited result."
+"asyncio.create_task".msg = "Use asyncio.TaskGroup for work you await, or BackgroundTasks.spawn from app.core.tasks for work that outlives the caller."
+"asyncio.ensure_future".msg = "Use asyncio.TaskGroup for work you await, or BackgroundTasks.spawn from app.core.tasks for work that outlives the caller."
+"httpx.AsyncClient".msg = "Use http_client() from app.core.http (explicit timeout, no proxy env); annotate with HttpClient."
+"httpx.Client".msg = "The app is async: use http_client() from app.core.http."
+"httpx.get".msg = "Use http_client() from app.core.http so the call has an explicit timeout."
+"httpx.post".msg = "Use http_client() from app.core.http so the call has an explicit timeout."
+"httpx.request".msg = "Use http_client() from app.core.http so the call has an explicit timeout."
+"time.sleep".msg = "Blocks the event loop. For retries use app.core.backoff.wait(with_jitter(...))."
 
 [tool.ruff.lint.isort]
 # The local alembic/ migrations folder would otherwise make ruff treat the package as first-party.

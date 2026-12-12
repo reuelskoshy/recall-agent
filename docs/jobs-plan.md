@@ -1,8 +1,8 @@
 # Recall Jobs: Phase 0 plan
 
 Status: **approved 2026-11-11** (all five recommendations in section 5).
-Phase 1 (schema) done. Phase 2 (source connectors) and Phase 3 (extraction
-and eligibility) done: see the phase notes at the end. Everything under "How Recall works today" was read from
+Phases 1 to 5 (schema, sources, extraction and eligibility, scoring, drafting)
+done: see the phase notes at the end. Everything under "How Recall works today" was read from
 the code at commit `38dfd46`, not assumed.
 
 ---
@@ -503,3 +503,58 @@ Platform), median 0.64.
 - Board posting dates can be months old for listings that are still open, so
   freshness can bury an old but good fit. Lower `JOBS_SCORE_W_FRESHNESS` if
   that happens too often.
+
+## Phase 5 notes: drafting and the claims check (2026-11-12)
+
+Modules: `app/jobs/profile.py` (facts), `app/jobs/claims.py` (check),
+`app/jobs/drafting.py` (gates, resume choice, generate/check/regenerate),
+`app/jobs/tech_lexicon.txt` (~340 technology names).
+
+**Order of operations.** Gates run in code before any LLM call: the job must
+exist, be open and be eligible or flagged; an outreach email needs
+`contact_policy = 'allowed'` (no company on record counts as not allowed).
+The migration 0009 trigger enforces the policy again at insert. Only a draft
+that passes every check is stored, as `needs_review`. There is no sending code.
+
+**One source of truth for facts.** `build_facts()` renders the profile rows
+into the prompt's CANDIDATE FACTS block, and the claims check compares against
+that same text, so the check accepts exactly what the model was shown.
+
+**What the claims check extracts** (deterministic, no model):
+
+| Kind | Passes when |
+|---|---|
+| number (digits or "three") | its value is in the profile, or in the listing and said about the company |
+| month + year | a profile entry starts or ends then, or listing text said about the company |
+| technology (lexicon + skills + listing techs) | a profile skill / in profile text, or a listing tech said about the company |
+| capitalised name | in the profile or listing text; acronyms of profile phrases pass ("CSE") |
+| URL / email | in the profile or the listing |
+
+"Said about the company": the nearest pronoun before the token is you/your or
+the company's name, or the sentence has no first person. So "your Kafka
+pipelines caught my eye" passes and "I have used Kafka" fails. Ambiguous names
+("Go", "Express", "Spring") are marked `!` in the lexicon and only match with
+their exact capitalisation.
+
+**Known limits** (said plainly in interviews): no check on qualitative claims
+("I led the team"); a sentence-initial capitalised word is skipped (no
+dictionary to tell "Building" from "Google"); a name anywhere in the profile
+passes in any role ("Google" from "Google Startup School" would pass in "I
+worked at Google"); "You use Kafka, which I know" passes, since the nearest
+pronoun is "You". Mitigations: the prompt only has profile facts, and every
+draft is reviewed before it is sent (Hard Rule 1).
+
+**Regeneration.** A failed draft is retried with its problems as feedback
+(word limit, company not named, each unsupported claim with its kind), up to
+`JOBS_DRAFT_MAX_ATTEMPTS` (3) calls, each under `JOBS_DRAFT_TIMEOUT_S`. LLM
+errors and timeouts use up an attempt instead of failing the call. Logs hold
+job ids and counts only (a test checks this).
+
+**Resume choice** is deterministic: the variant whose `target_role_family`
+matches, else the default, else the first by name. The reason is stored on the
+draft. No variants are stored yet, so the reason currently says so.
+
+**Live check (local, K2-Horizon):** both eligible jobs (HackerRank, Sarvam AI)
+refused outreach (`application_form_only`) and got application answers that
+passed the check (1 and 3 attempts). Every number in them (10 failures, 30%,
+300+ users, 520 tests) traces back to a profile entry.

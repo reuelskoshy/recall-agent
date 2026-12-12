@@ -3,7 +3,7 @@
 import hashlib
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import (
     APIRouter,
@@ -35,6 +35,9 @@ EmbedderDep = Annotated[EmbeddingProvider, Depends(get_embedder)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
+DocumentStatus = Literal["processing", "ready", "failed"]
+
+
 class DocumentOut(BaseModel):
     """A document and its ingestion status."""
 
@@ -44,7 +47,7 @@ class DocumentOut(BaseModel):
     filename: str
     content_type: str
     size_bytes: int
-    status: str
+    status: DocumentStatus
     error: str | None
     page_count: int | None
     chunk_count: int

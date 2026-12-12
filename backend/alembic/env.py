@@ -1,6 +1,7 @@
 """Alembic environment: runs migrations over the app's async engine."""
 
 import asyncio
+import importlib
 from logging.config import fileConfig
 from typing import Any, Literal
 
@@ -11,8 +12,9 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.core.config import get_settings
-from app.db import models  # noqa: F401  (registers tables on Base.metadata)
 from app.db.base import Base
+
+importlib.import_module("app.db.models")  # registers the tables on Base.metadata
 
 config = context.config
 config.set_main_option("sqlalchemy.url", get_settings().database_url)

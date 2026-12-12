@@ -118,12 +118,13 @@ Every row in the table has a test that injects that failure (`test_failure_modes
   - SQL backends.
   - Tools: one class plus a JSON schema each, auto-registered.
 - **Async throughout:** FastAPI, SQLAlchemy 2 async + asyncpg, Alembic migrations, Pydantic v2 settings.
-- **Tests:** 339 automated tests (322 pytest, 17 Vitest), covering the agent loop with a scripted LLM, injected failures (stalls, outages, disconnects, restarts), the SQL guard's attack cases, SSRF and prompt-injection cases for the web tools, memory ranking, the API, and deployment protections. Tests run against a real Postgres + pgvector, not mocks.
+- **Tests:** 727 automated tests (707 pytest, 20 Vitest), covering the agent loop with a scripted LLM, injected failures (stalls, outages, disconnects, restarts), the SQL guard's attack cases, SSRF and prompt-injection cases for the web tools, memory ranking, the API, and deployment protections. Tests run against a real Postgres + pgvector, not mocks.
 - **Evaluation:** an end-to-end eval ([backend/evals](backend/evals/README.md)) sends 15 questions through the real API and scores retrieval hit rate, tool routing, and answer correctness with deterministic checks. It scored **100% on all 14 runnable cases in two consecutive runs** (retrieval MRR 0.93–1.0), with web search skipped because no key was configured.
-- **CI/CD:** GitHub Actions runs ruff, mypy (strict), pytest, ESLint, Vitest and the TypeScript build. Render deploys only after CI passes.
+- **CI/CD:** GitHub Actions runs ruff, mypy (strict), pytest, ESLint, Vitest and the TypeScript build. It also fails when the database models and migrations disagree (`alembic check`), or when the frontend's generated API types are stale. A Playwright driver then clicks through the running app on a fresh database with a fake model and uploads a screenshot. Render deploys only after CI passes.
+- **Guardrails against risky patterns:** lint rules ban raw sleeps, unowned background tasks, bare HTTP clients, f-string SQL, and timers, `fetch`, storage or effects outside their one wrapper. Each message names the safe API to use instead. Inline lint and type suppressions are rejected.
 - **Public demo hardening:**
   - a shared-password gate using HMAC tokens;
-  - per-IP sliding-window rate limits plus a daily cap, to bound LLM spend;
+  - a per-IP token bucket plus a daily cap, kept in Postgres so every instance shares them, to bound LLM spend;
   - client IP read from trusted proxy hops only, because `X-Forwarded-For` is spoofable.
 
 ## Tech stack
@@ -153,7 +154,10 @@ Open http://localhost:5173. Migrations, the read-only role and the sample datase
 docker compose up -d db
 cd backend && uv sync && uv run pytest     # backend (uses a separate test database)
 cd frontend && npm ci && npm test          # frontend
+cd frontend && npm run drive               # click through the app in a browser; screenshot in artifacts/drive/
 ```
+
+After changing an API model, regenerate the frontend types: `cd backend && uv run python ../scripts/gen_api_types.py`.
 
 ## Project layout
 
@@ -182,4 +186,3 @@ Production is a single Docker image: the API, the built frontend and the embeddi
 - **Single shared workspace.** There are no user accounts, so all demo visitors share conversations and memory. Per-user isolation would add a `user_id` to conversations, documents and memories.
 - **Connect your own database.** Point `query_database` at a user-supplied database, with schema introspection, a check that the credentials are truly read-only, and schema retrieval for large databases.
 - **Eval in CI.** Run the eval suite on every change to the prompt or retrieval settings (it needs an LLM key, so it isn't in the default CI job), and grow it with harder multi-step questions.
-- **Rate limits are in-process**, which is fine for one instance; several replicas would need Redis.

@@ -40,14 +40,24 @@ jobs:
           enable-cache: true
       - name: Install dependencies
         run: uv sync --frozen
-      - name: Lint (ruff)
+      - name: Lint (ruff, inline noqa ignored)
         run: |
-          uv run ruff check .
-          uv run ruff format --check .
+          uv run ruff check . ../scripts --ignore-noqa
+          uv run ruff format --check . ../scripts
+      - name: No inline type-check suppressions
+        run: |
+          if grep -rn --include='*.py' "type: *ignore" app tests evals alembic/env.py; then
+            echo "Remove '# type: ignore': fix the types, or cast() a deliberate test double."
+            exit 1
+          fi
       - name: Type-check (mypy)
-        run: uv run mypy .
+        run: uv run mypy . ../scripts
       - name: Migrate
         run: uv run alembic upgrade head
+      - name: Migrations match the models
+        run: uv run alembic check
+      - name: Frontend API types match the backend
+        run: uv run python ../scripts/gen_api_types.py --check
       - name: Test (pytest)
         run: uv run pytest -v
 
@@ -71,6 +81,50 @@ jobs:
       - name: Type-check and build
         run: npm run build
 
+  drive:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: recall
+          POSTGRES_PASSWORD: recall
+          POSTGRES_DB: recall
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U recall"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://recall:recall@localhost:5432/recall
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: uv sync --frozen
+        working-directory: backend
+      - run: npm ci
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Drive the app in a browser
+        run: npm run drive
+        working-directory: frontend
+      - name: Upload screenshot, snapshot and failure traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: drive
+          path: artifacts/drive
+
   # Continuous deployment: after both test jobs pass on main, build the root
   # Dockerfile, push it to Artifact Registry, and roll it out on Cloud Run.
   # GitHub authenticates to Google Cloud with Workload Identity Federation
@@ -80,7 +134,7 @@ jobs:
   #   GCP_PROJECT_ID, GCP_REGION, GCP_WORKLOAD_IDENTITY_PROVIDER, GCP_SERVICE_ACCOUNT
   # Without them (e.g. on forks) the job is skipped.
   deploy:
-    needs: [backend, frontend]
+    needs: [backend, frontend, drive]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.GCP_PROJECT_ID != ''
     runs-on: ubuntu-latest
     permissions:
@@ -118,8 +172,8 @@ jobs:
       - name: Deploy to Cloud Run
         id: deploy
         # --no-cpu-throttling keeps CPU after the response is sent, so the
-        # background memory extraction finishes. One instance: the rate limiter
-        # is in-process, and it caps the bill. Secrets come from Secret Manager.
+        # background memory extraction finishes. One instance caps the bill (the
+        # rate limiter lives in Postgres, so more would be safe). Secrets come from Secret Manager.
         run: |
           gcloud run deploy "$SERVICE"             --project "$PROJECT" --region "$REGION" --image "$IMAGE"             --service-account "recall-run@${PROJECT}.iam.gserviceaccount.com"             --allow-unauthenticated --port 7860             --cpu 1 --memory 2Gi --no-cpu-throttling --cpu-boost             --min-instances 0 --max-instances 1 --concurrency 20 --timeout 300             --set-env-vars "LLM_BASE_URL=${{ vars.LLM_BASE_URL || 'https://api.ifm.ai/v1' }},LLM_CHAT_MODEL=${{ vars.LLM_CHAT_MODEL || 'IFM/K2-Horizon-375B-A23B' }},LLM_REASONING_FIELD=${{ vars.LLM_REASONING_FIELD || 'reasoning' }},TRUSTED_PROXY_HOPS=1,DAILY_CHAT_LIMIT=${{ vars.DAILY_CHAT_LIMIT || '200' }}"             --set-secrets "DATABASE_URL=recall-database-url:latest,LLM_API_KEY=recall-llm-api-key:latest,DEMO_PASSWORD=recall-demo-password:latest,READONLY_DB_PASSWORD=recall-readonly-db-password:latest"
           echo "url=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format 'value(status.url)')" >> "$GITHUB_OUTPUT"

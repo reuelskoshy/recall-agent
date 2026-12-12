@@ -19,6 +19,7 @@ from app.db.session import get_session
 from app.memory.long_term import (
     MemoryKind,
     MemoryRejectedError,
+    MemorySource,
     RankWeights,
     edit_memory,
     recall_memories,
@@ -40,9 +41,9 @@ class MemoryOut(BaseModel):
 
     id: uuid.UUID
     content: str
-    kind: str
+    kind: MemoryKind
     importance: int
-    source: str
+    source: MemorySource
     source_conversation_id: uuid.UUID | None
     access_count: int
     created_at: datetime

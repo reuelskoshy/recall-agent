@@ -15,8 +15,7 @@ never used in the feed key or error messages: the feed is "web_search:#2".
 
 import hashlib
 
-import httpx
-
+from app.core.http import HttpClient
 from app.jobs.dedup import RawListing
 from app.jobs.robots import RobotsChecker, is_denied_domain
 from app.jobs.sources.base import Feed, FeedResult, HttpPolicy, SourceError
@@ -50,7 +49,7 @@ class WebSearchFeed(Feed):
         self._max_results = max_results
         self._denied = denied_domains
 
-    async def fetch(self, client: httpx.AsyncClient, policy: HttpPolicy) -> FeedResult:
+    async def fetch(self, client: HttpClient, policy: HttpPolicy) -> FeedResult:
         # The provider has its own timeout and single retry (app/web/search.py).
         try:
             hits = await self._provider.search(self._query, self._max_results)

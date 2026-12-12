@@ -57,7 +57,8 @@ def no_sleep_policy(attempts: int = 3) -> tuple[HttpPolicy, list[float]]:
     async def sleep(seconds: float) -> None:
         slept.append(seconds)
 
-    return HttpPolicy(max_attempts=attempts, backoff_s=1.0, sleep=sleep), slept
+    # rand=1.0 pins jitter at its upper bound: plain exponential backoff.
+    return HttpPolicy(max_attempts=attempts, backoff_s=1.0, sleep=sleep, rand=lambda: 1.0), slept
 
 
 async def fetch(feed: Any, handler: Handler) -> tuple[FeedResult, Recorder]:
@@ -251,6 +252,21 @@ async def test_transient_failures_are_retried_with_backoff() -> None:
     assert data == {"ok": True}
     assert len(recorder.requests) == 3
     assert slept == [1.0, 2.0]
+
+
+async def test_backoff_is_jittered_but_never_undercuts_retry_after() -> None:
+    recorder = Recorder(
+        sequence(
+            httpx.Response(503),
+            httpx.Response(429, headers={"Retry-After": "7"}),
+            httpx.Response(200, json=[]),
+        )
+    )
+    policy, slept = no_sleep_policy()
+    policy.rand = lambda: 0.0  # jitter's lower bound: half of each step
+    async with recorder.client() as client:
+        await get_json(client, "https://feed.test/x", policy, label="t:feed")
+    assert slept == [0.5, 7.0]
 
 
 async def test_timeouts_are_retried_then_reported() -> None:

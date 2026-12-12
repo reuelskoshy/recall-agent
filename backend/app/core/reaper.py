@@ -8,17 +8,17 @@ still unfinished well past that timeout is dead and safe to fail. Age-based
 instances sharing one database.
 """
 
-import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import timedelta
 
-from sqlalchemy import func, literal, update
+from sqlalchemy import and_, delete, func, literal, or_, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.backoff import wait
 from app.core.config import Settings
-from app.db.models import AgentRun, Document, IngestionRun
+from app.db.models import AgentRun, Document, IngestionRun, RateLimitBucket
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +33,8 @@ JOB_RUN_INTERRUPTED = {
     "error_type": "Interrupted",
     "message": "the server stopped before this run finished",
 }
+DAY_BUCKET_KEEP = timedelta(days=2)
+"""Daily-cap rows are kept past their day, so a sweep can never drop today's count."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,6 +44,7 @@ class ReapResult:
     runs: int
     documents: int
     job_runs: int = 0
+    rate_limit_rows: int = 0
 
 
 async def reap_orphans(
@@ -78,8 +81,30 @@ async def reap_orphans(
             .returning(IngestionRun.id)
         )
         job_run_ids = job_runs.all()
+        # Idle rate-limit buckets: an IP bucket untouched for a whole window has
+        # refilled, so deleting it changes nothing; old daily counts are history.
+        buckets = await session.execute(
+            delete(RateLimitBucket).where(
+                or_(
+                    and_(
+                        RateLimitBucket.key.startswith("ip:"),
+                        RateLimitBucket.updated_at
+                        < func.now() - timedelta(seconds=settings.rate_limit_window_s),
+                    ),
+                    and_(
+                        RateLimitBucket.key.startswith("day:"),
+                        RateLimitBucket.updated_at < func.now() - DAY_BUCKET_KEEP,
+                    ),
+                )
+            )
+        )
         await session.commit()
-    result = ReapResult(runs=len(run_ids), documents=len(document_ids), job_runs=len(job_run_ids))
+    result = ReapResult(
+        runs=len(run_ids),
+        documents=len(document_ids),
+        job_runs=len(job_run_ids),
+        rate_limit_rows=getattr(buckets, "rowcount", 0) or 0,
+    )
     if result.runs or result.documents or result.job_runs:
         logger.warning(
             "Reaper failed %d orphaned run(s), %d ingestion(s) and %d job run(s)",
@@ -101,4 +126,4 @@ async def run_reaper(session_factory: async_sessionmaker[AsyncSession], settings
             await reap_orphans(session_factory, settings)
         except Exception:
             logger.exception("Reaper sweep failed; retrying in %gs", settings.reaper_interval_s)
-        await asyncio.sleep(settings.reaper_interval_s)
+        await wait(settings.reaper_interval_s)

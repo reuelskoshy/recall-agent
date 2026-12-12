@@ -23,7 +23,8 @@ backend/data/uploads/
 # Editors / local tooling
 .idea/
 .vscode/
-.claude/
+.claude/*
+!.claude/settings.json
 .remember/
 .DS_Store
 
@@ -33,3 +34,8 @@ secrets/
 
 # Eval reports (summaries worth keeping go in evals/README.md)
 backend/evals/results/
+
+# Local tool state
+.playwright-mcp/
+.serena/
+artifacts/

@@ -6,6 +6,8 @@
  * Spec: https://html.spec.whatwg.org/multipage/server-sent-events.html
  */
 
+import { after } from "../lib/timers";
+
 export interface SSEMessage {
   event: string;
   data: string;
@@ -72,19 +74,17 @@ export class StreamStalledError extends Error {
 /** Resolve with `read`, or call `onTimeout` and reject if it takes longer than `ms`. */
 function within<T>(read: Promise<T>, ms: number | undefined, onTimeout: () => void): Promise<T> {
   if (!ms) return read;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let cancel = () => {};
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
+    cancel = after(ms, () => {
       // Reject first: `onTimeout` may settle `read` (cancelling a reader resolves
       // its pending read as done), which would otherwise win the race and turn a
       // stall into what looks like a clean end of stream.
       reject(new StreamStalledError(ms));
       onTimeout();
-    }, ms);
+    });
   });
-  return Promise.race([read, timeout]).finally(() => {
-    clearTimeout(timer);
-  });
+  return Promise.race([read, timeout]).finally(cancel);
 }
 
 /**

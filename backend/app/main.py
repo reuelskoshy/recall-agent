@@ -1,7 +1,5 @@
 """FastAPI application factory and entry point."""
 
-import asyncio
-import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -9,7 +7,6 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
 
 from app.agent.runner import drain_background_writes
 from app.api.auth import router as auth_router
@@ -23,6 +20,8 @@ from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.core.reaper import run_reaper
 from app.core.security import require_access
+from app.core.static import CachedStaticFiles
+from app.core.tasks import BackgroundTasks
 from app.db.models import EMBEDDING_DIM
 from app.db.session import SessionLocal, engine
 from app.llm.base import LLMError
@@ -43,16 +42,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             f"EMBEDDING_DIM={settings.embedding_dim} but the schema uses vector({EMBEDDING_DIM})."
         )
     await check_dimension(get_embedder(), settings.embedding_dim)
-    reaper = (
-        asyncio.create_task(run_reaper(SessionLocal, settings))
-        if settings.reaper_interval_s > 0
-        else None
-    )
+    loops = BackgroundTasks("lifespan loops")
+    if settings.reaper_interval_s > 0:
+        loops.spawn(run_reaper(SessionLocal, settings))
     yield
-    if reaper is not None:
-        reaper.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await reaper
+    await loops.cancel()
     await drain_background_writes()
     await drain_pending_extractions()
     await dispose_readonly_engines()
@@ -98,7 +92,7 @@ def create_app() -> FastAPI:
     # Production image: the built frontend is served by the API itself (one origin,
     # one container). Mounted last so /api routes take precedence.
     if settings.static_dir and Path(settings.static_dir).is_dir():
-        app.mount("/", StaticFiles(directory=settings.static_dir, html=True), name="frontend")
+        app.mount("/", CachedStaticFiles(directory=settings.static_dir, html=True), name="frontend")
 
     return app
 

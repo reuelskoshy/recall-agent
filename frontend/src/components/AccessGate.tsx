@@ -1,8 +1,7 @@
-import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
+import { useState, type ReactNode, type SubmitEvent } from "react";
 
-import { api, setToken, setUnauthorizedHandler } from "../api/client";
-
-type GateState = "checking" | "locked" | "open";
+import { api, setToken } from "../api/client";
+import { useAccessGate } from "../hooks/useAccessGate";
 
 /**
  * Shows a password screen when the deployment requires the demo password,
@@ -10,31 +9,11 @@ type GateState = "checking" | "locked" | "open";
  * locks the app again.
  */
 export function AccessGate({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<GateState>("checking");
+  const { state, unlock } = useAccessGate();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    setUnauthorizedHandler(() => {
-      setToken(null);
-      setState("locked");
-    });
-    api
-      .authStatus()
-      .then((status) => {
-        if (!cancelled) setState(status.authenticated ? "open" : "locked");
-      })
-      .catch(() => {
-        // Backend unreachable: render the app, whose health badge explains the problem.
-        if (!cancelled) setState("open");
-      });
-    return () => {
-      cancelled = true;
-      setUnauthorizedHandler(null);
-    };
-  }, []);
 
   const submit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -44,7 +23,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
       const { token } = await api.login(password);
       setToken(token);
       setPassword("");
-      setState("open");
+      unlock();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

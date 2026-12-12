@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 from collections.abc import AsyncIterator, Sequence
+from typing import Any, cast
 
 import httpx2 as httpx  # the OpenAI SDK is built on the httpx2 fork
 import openai
@@ -255,7 +256,7 @@ async def test_connection_dropping_mid_stream_becomes_a_transient_llm_error() ->
 
         return gen()
 
-    provider._client.chat.completions.create = broken_create  # type: ignore[method-assign, assignment]
+    cast(Any, provider._client.chat.completions).create = broken_create
     with pytest.raises(LLMError, match="dropped mid-answer") as info:
         await ask(provider)
     assert info.value.transient

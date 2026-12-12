@@ -17,7 +17,7 @@ refusal reaches the model as a tool error and the run still ends with `done`.
 """
 
 import json
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -78,7 +78,7 @@ def fetch_call(url: str, call_id: str = "f1") -> ToolCall:
 async def run_tool(call: ToolCall) -> Any:
     """Execute one tool call exactly as the agent loop does."""
     ctx = ToolContext(
-        conversation_id=None,  # type: ignore[arg-type]
+        conversation_id=cast(Any, None),
         session_factory=SessionLocal,
         embedder=FakeEmbedder(),
         settings=SETTINGS,
